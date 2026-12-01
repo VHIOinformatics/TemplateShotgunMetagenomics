@@ -386,16 +386,14 @@ sam_data %>%
 
 ```{r clrtransformation}
 # CLR transformation for beta diversity and Aitchison-based analyses
-if (requireNamespace('microbiome', quietly = TRUE)) {
-  clr_phyloelement <- microbiome::transform(
-    physeq_filtered,
-    'clr',
-    shift = {{ normalization.beta_diversity.shift }},
-    reference = {{ normalization.beta_diversity.reference }}
-  )
-} else {
-  stop('The microbiome package is required for CLR/Aitchison beta diversity analyses.')
-}
+
+clr_phyloelement <- microbiome::transform(
+  physeq_filtered,
+  'clr',
+  shift = {{ normalization.beta_diversity.shift }},
+  reference = {{ normalization.beta_diversity.reference }}
+)
+
 
 # Calculate Shannon diversity index for each sample
 
@@ -812,5 +810,3 @@ sessionInfo()
 ```
 
 ---
-
-*Report generated: `r format(Sys.time(), '%d %b %Y at %H:%M:%S')`*
