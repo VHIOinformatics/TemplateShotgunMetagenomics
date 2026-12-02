@@ -61,6 +61,8 @@ Following packages should be installed in R prior the use of the templates:
 - RVAideMemoire
 - uwot
 - BasicPlots
+- ANCOMBC (ANCOM-BC2)
+- LinDA
 
 ## Usage
 
@@ -98,11 +100,26 @@ feature_columns:
 input_files:
   phyloseq_object: "/path/to/your/phyloseq.rds"
   output_directory: "/path/where/to/save/plots"
+
+# Differential abundance analysis
+analyses:
+  differential_abundance:
+    enabled: true
+    methods:
+      - ancombc2
+      - linda
+    formula: "pCR + Timepoint"
+    rand_formula: "(1 | Patient_ID)"  # Optional; use "" for no random effects
+    abundance_group: "pCR"
+    p_adj_method: "holm"
+    adjusted_p_cutoff: 0.05
+    logfc_cutoff: 1
 ```
 
 **Important!**: Focus on editing:
 - `feature_columns`: The columns from your metadata file you want to analyze
 - `input_files.phyloseq_object`: The path to your phyloseq object
+- "INSERT VALUE": Before running the markdown, you should substitute -insert value- for the name of the group + value of the group. For example, if you are comparing the group VHIORelated and the comparison is between YES and NO, your -insert value- should be VHIORelatedYES. Always remember to set a control group ordering values by factor, otherwise, DAA tools take the first value as control alphabetically.   
 
 ### Step 2: Run the generator
 
@@ -165,6 +182,14 @@ For each column in  `feature_columns`, the following are **automatically** gener
 
 3. **PERMANOVA** (if enabled):
    - PERMANOVA test
+
+4. **Differential abundance analysis** (if enabled):
+  - Choose `ancombc2`, `linda`, or both in `analyses.differential_abundance.methods`.
+  - Set `formula` using metadata columns in the phyloseq sample data. `rand_formula` is optional and is used for random effects.
+  - Set `abundance_group` to a sample metadata column. 
+  - Choose the multiple-testing adjustment with `p_adj_method` (for example, `BH` or `holm`). A feature is highlighted only when its adjusted p-value is at or below `adjusted_p_cutoff` and its absolute log-fold change is at least `logfc_cutoff`.
+  - Each selected method generates its own volcano plot, LEfSe-style forest plot, and relative-abundance plot for the top significant taxa. Plots are saved to `input_files.output_directory`.
+  - When both methods are selected, the report also creates a table and abundance plot for differential features shared by both methods, matched by taxon and model term.
 
 ## Available configuration variables
 

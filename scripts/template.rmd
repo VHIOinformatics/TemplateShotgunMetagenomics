@@ -405,7 +405,7 @@ shannon_df <- data.frame(
 # Reorder samples by Shannon diversity (descending order)
 
 shannon_df <- shannon_df %>%
-  mutate(Sample = reorder(Sample, -Shannon))  # "-" orders from largest to smallest
+  mutate(Sample = reorder(Sample, -Shannon.shannon))  # "-" orders from largest to smallest
 
 # Merge Shannon diversity data with sample metadata
 
@@ -457,8 +457,7 @@ Alpha diversity measures the **richness and evenness** of microbial communities 
 
 ## Shannon Index {.tabset}
 
-Shannon diversity index evaluates **evenness and richness** where higher values indicate greater microbial diversity.
-
+To evaluate sample **evenness**, defined as the homogeneity in abundance across species/genus, **Shannon diversity index** was calculated using `diversity` function of vegan package version `r packageVersion("vegan")`. Shannon index provides a measure of both richness and evenness, where higher values indicate greater microbial diversity. **Raw unfiltered reads were used and data.** It was done for the features determined to analyse and represented in boxplots. Wilcoxon-Mann-Whitney test was carried using `geom_pwc` of ggpubr package version `r packageVersion("ggpubr")` to calculate p-values.
 {% for feature in feature_columns %}
 
 ### {{ feature }}
@@ -470,7 +469,7 @@ counts <- combined_data %>%
   group_by({{ feature }}) %>%
   summarise(N = n())
 
-p_shannon <- ggboxplot(as.data.frame(combined_data), x = "{{ feature }}", y = "Shannon", fill = "{{ feature }}") +  # Aplica colores personalizados
+p_shannon <- ggboxplot(as.data.frame(combined_data), x = "{{ feature }}", y = "Shannon.shannon", fill = "{{ feature }}") +  # Aplica colores personalizados
   geom_jitter(aes(fill = {{ feature }}), 
   position = position_jitterdodge(jitter.width = 0.025, dodge.width = 0.8),
   alpha = 0.5) +
@@ -482,7 +481,7 @@ p_shannon <- ggboxplot(as.data.frame(combined_data), x = "{{ feature }}", y = "S
     remove.bracket = FALSE
   ) + 
   geom_text(data = counts, 
-          aes(x = {{ feature }}, y = min(combined_data$Shannon, na.rm = TRUE) - 0.2, 
+          aes(x = {{ feature }}, y = min(combined_data$Shannon.shannon, na.rm = TRUE) - 0.2, 
               label = paste0("N = ", N)),
           vjust = -0.5, 
           size = 5) +
@@ -503,7 +502,7 @@ save_plot(p_shannon, paste0("shannon_{{ feature }}_", Sys.Date()))
 
 ## Chao1 Index {.tabset}
 
-Chao1 index estimates **species richness** accounting for unobserved taxa.
+**Richness**, defined as the total number of distinct species in a sample, was quantified using Chao1 index with the function `chao1` of the library fossil package version `r packageVersion("fossil")` This estimator accounts for undetected species by incorporating singleton and doubleton counts. Similar to Shannon index, **Raw unfiltered reads were used since it takes into account the unobserved species** .It was done for the features determined to analyse and represented in boxplots. Wilcoxon-Mann-Whitney test was carried using `geom_pwc` of ggpubr package version `r packageVersion("ggpubr")` to calculate p-values.
 
 {% for feature in feature_columns %}
 
@@ -524,7 +523,7 @@ p_chao1 <- ggboxplot(as.data.frame(combined_data_chao1), x="{{ feature }}", y="C
     remove.bracket = FALSE
   ) + 
   geom_text(data = counts_Chao1, 
-      aes(x = {{ feature }}, y = min(p_chao1$Chao1, na.rm = TRUE) - 0.2, 
+      aes(x = {{ feature }}, y = min(combined_data_chao1$Chao1, na.rm = TRUE) - 0.2, 
           label = paste0("N = ", N)),
       vjust = -0.5, 
       size = 3) +
@@ -543,7 +542,16 @@ save_plot(p_chao1, paste0("chao1_{{ feature }}_", Sys.Date()))
 
 # Beta Diversity
 
-Beta diversity measures **compositional differences** between samples, reflecting how microbial communities vary across samples.
+**Inter-sample differences** in microbial community composition were quantified using **beta-diversity metrics** based on distance and dissimilarity measures. Among four evaluated approaches, the optimal method was dplyr::selected:
+
+- **Euclidean distances**: Incompatible for compositional data (violates assumptions of independence)
+- **Aitchinson**: Euclidean distances applied to Centered Log Ratio transformation. Primary metric for PCoA ordination. 
+- **Jaccard Dissimilarity**: Binary comparison of community membership, it takes into account presence and abscence. From 0 (identical) to 1 (no shared taxa)
+- **Bray-Curtis dissimilarity**: Abundance of microbes shared between samples and number of microbes (Between 0 and 1).
+
+Dendrogram visualizations were constructed from the Aitchison distance matrix, using feature-dependent color coding for sample identification to facilitate pattern recognition. Beta-diversity metrics were calculated using `vegdist` function of vegan package version `r packageVersion("vegan")`.
+
+**CLR transformed data matrix after being filtered (0.1% of reads in 5% of samples) with default parameters was used.**
 
 ```{r betadataprep}
 
@@ -641,7 +649,7 @@ plot(betaclustering)
 
 ## Aitchison PCoA {.tabset}
 
-Aitchison distances are computed on the CLR-transformed filtered phyloseq object.
+Similar to PCA, PCoA (Principal Coordinates Analysis) **visualizes sample dissimilarities in low-dimensional space**, but operates directly from precomputed distance matrices rather than raw data. **Aitchinson distances were computed in the previous step to do the PCoA and absolute abundances after being filtered were used to do the PCA.** The five chosen features were visualized with color coding adjusted to represent each feature variation. Comparative PCA plots were additionally generated to assess potential clustering patterns through this approach. For the PCoA, pcoa function of ape package version `r packageVersion("ape")`
 
 {% for feature in feature_columns %}
 
@@ -701,7 +709,9 @@ save_plot(p_pca, paste0('pca_clr_{{ feature }}_', Sys.Date()))
 
 ## Aitchison UMAP {.tabset}
 
-UMAP embedding using CLR/Aitchison-transformed filtered phyloseq.
+UMAP (Uniform Manifold Approximation and Projection) is a non-linear dimensionality reduction technique that enables the visualization of complex high-dimensional data in a low-dimensional space while preserving both local and global data structure. In this analysis, Aitchison distances computed from the filtered abundance table were used as input for the UMAP embedding. The resulting projections were visualized with color coding adjusted to represent the variation of the selected metadata features, allowing the exploration of potential clustering patterns and sample relationships.
+
+The UMAP embeddings were generated using the umap package version r packageVersion("umap").
 
 {% for feature in feature_columns %}
 
@@ -777,7 +787,11 @@ save_plot(p_bray, paste0('pcoa_bray_{{ feature }}_', Sys.Date()))
 
 # PERMANOVA Analysis
 
-PERMANOVA (Permutational Multivariate Analysis of Variance) tests whether **inter-group differences** are statistically significant based on multivariate distances.
+PERMANOVA (Permutational Multivariate Analysis of Variance) is a distance-based multivariate ANOVA that:
+
+- Compares **within-group vs. between-group** variability using dissimilarity matrices. Most used distance base method for multivariate community analysis. Adjusted for multiple testing where applicable using False Discovery Rate (FDR). The function `pairwise.perm.manova` of the package RVAideMemoire `r packageVersion("RVAideMemoire")` was applied.
+
+- Uses **Aitchinson distances** and calculate 9999 permutations for robust p-value calculation. In the Matherials & Methods provided by the researchers, the **ICO team used Bray-Curtis for this calculations**, but the use of CLR after adding pseudozeros created negative values that are incompatible with Bray-Curtis index. 
 
 {% for feature in feature_columns %}
 
@@ -799,6 +813,359 @@ pairwise_df %>%
 ```
 
 {% endfor %}
+
+{% endif %}
+
+{% if analyses.differential_abundance.enabled %}
+
+# Differential Abundance Analysis
+
+Differential Abundance Analysis (DAA) identifies microbial taxa whose relative abundances differ significantly between experimental groups. Two complementary statistical methods are implemented:
+
+
+
+```{r daasetup}
+daa_formula <- "{{ analyses.differential_abundance.formula }}"
+daa_linda_formula <- paste("~", daa_formula)
+daa_rand_formula <- "{{ analyses.differential_abundance.rand_formula }}"
+daa_rand_formula <- if (nzchar(daa_rand_formula)) daa_rand_formula else NULL
+daa_abundance_group <- "{{ analyses.differential_abundance.abundance_group }}"
+daa_p_adj_method <- "{{ analyses.differential_abundance.p_adj_method }}"
+daa_adjusted_p_cutoff <- {{ analyses.differential_abundance.adjusted_p_cutoff }}
+daa_logfc_cutoff <- {{ analyses.differential_abundance.logfc_cutoff }}
+daa_prv_cut <- {{ analyses.differential_abundance.prv_cut }}
+
+daa_metadata <- as.data.frame(sample_data(physeq_filtered))
+if (!daa_abundance_group %in% names(daa_metadata)) {
+  stop("The configured abundance_group is not a column in sample_data(physeq_filtered).")
+}
+
+daa_otu <- as(otu_table(physeq_filtered), "matrix")
+if (!taxa_are_rows(physeq_filtered)) daa_otu <- t(daa_otu)
+daa_relative_abundance <- sweep(daa_otu, 2, pmax(colSums(daa_otu), 1), "/")
+daa_abundance <- as.data.frame(as.table(daa_relative_abundance), stringsAsFactors = FALSE)
+colnames(daa_abundance) <- c("taxon", "Samples", "Abundance")
+daa_metadata$Samples <- rownames(daa_metadata)
+daa_abundance <- dplyr::left_join(daa_abundance, daa_metadata, by = "Samples")
+
+```
+
+{% if 'ancombc2' in analyses.differential_abundance.methods %}
+
+## ANCOM-BC2
+
+- **ANCOM-BC2 (Analysis of Compositions of Microbiomes with Bias Correction 2)**: A bias-corrected linear regression framework that accounts for the compositional nature of microbiome data and potential sampling fraction differences. The analysis uses the configured fixed-effect formula (fix_formula) and, optionally, a random-effect formula (rand_formula) to account for sample-related variability. Taxa with a prevalence below the configured threshold (prv_cut) are excluded. A minimum library size of 1,000 reads is also required (lib_cut = 1000).
+
+```{r ancombc2analysis}
+if (!requireNamespace("ANCOMBC", quietly = TRUE)) {
+  stop("Install the ANCOMBC package to run ANCOM-BC2.")
+}
+
+daa_ancombc2 <- ANCOMBC::ancombc2(
+  data = physeq_filtered,
+  fix_formula = daa_formula,
+  rand_formula = daa_rand_formula,
+  p_adj_method = daa_p_adj_method,
+  prv_cut = daa_prv_cut,
+  lib_cut = 1000,
+  group = daa_abundance_group,
+  struc_zero = TRUE,
+  verbose = FALSE
+)
+
+
+results_ancombc2 <-  daa_ancombc2[["res"]]
+
+results_ancombc2$label <- ifelse(
+  results_ancombc2$q_"INSERT VALUE" < daa_adjusted_p_cutoff &
+    abs(results_ancombc2$lfc_"INSERT VALUE") > daa_logfc_cutoff,
+  results_ancombc2$taxon,
+  NA
+)
+
+results_ancombc2$sig <- with(results_ancombc2, q_"INSERT VALUE" < daa_adjusted_p_cutoff & abs(lfc_"INSERT VALUE") > daa_logfc_cutoff)
+
+top_taxa_ancombc <- results_ancombc2 %>%
+  filter(sig) %>%
+  slice_max(order_by = abs(lfc_"INSERT VALUE"), n = 12) %>% 
+  pull(taxon)                                            
+
+```
+
+### Volcano plot from ANCOM-BC2
+
+
+```{r ancombc2volcano}
+volcano_ancombc2 <- ggplot(results_ancombc2, aes(x = lfc_"INSERT VALUE", y = -log10(q_"INSERT VALUE"))) +
+  geom_point(aes(color = sig), alpha = 0.6, size = 1.8) +
+  scale_color_manual(
+    values = c("TRUE" = "firebrick", "FALSE" = "grey70"),
+    labels = c("TRUE" = "Significative", "FALSE" = "Non-significative"),
+    name = NULL
+  ) +
+  geom_hline(yintercept = -log10(daa_adjusted_p_cutoff), linetype = "dashed", color = "red") +
+  geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "grey40") +
+  geom_text_repel(
+    aes(label = label),
+    size = 3, max.overlaps = 20,
+    box.padding = 0.4, point.padding = 0.3
+  ) +
+  labs(x = expression(log[2]~"Fold Change"),
+       y = expression(-log[10]~"(padj)")) +
+  theme_bw()
+
+print(volcano_ancombc2)
+save_plot(volcano_ancombc2, paste0("volcano_ancombc2_", Sys.Date()))
+```
+
+### Forest Plot from ANCOM-BC2
+
+```{r ancombc2forest}
+
+forest_ancombc2 <- results_ancombc2 %>%
+  filter(sig) %>%
+  mutate(
+    ci_lo = lfc_"INSERT VALUE" - 1.96 * se_"INSERT VALUE",
+    ci_hi = lfc_"INSERT VALUE" + 1.96 * se_"INSERT VALUE",
+    taxon = factor(taxon, levels = taxon[order(lfc_"INSERT VALUE")])
+  )
+
+forest_ancombc2_plot <- ggplot(forest_ancombc2, aes(x = lfc_"INSERT VALUE", y = taxon, color = lfc_"INSERT VALUE" > 0)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbarh(aes(xmin = ci_lo, xmax = ci_hi), height = 0.2, linewidth = 0.5) +
+  geom_point(size = 2.5) +
+  scale_color_manual(values = c("TRUE" = "firebrick", "FALSE" = "steelblue"),
+                     name = NULL,
+                     labels = c("TRUE" = "Up in INSERT VALUE", "FALSE" = "Down in INSERT VALUE")) +
+  labs(x = expression(log[2]~"Fold Change (IC 95%)"),
+       y = NULL) +
+  theme_bw() +
+  theme(panel.grid.major.y = element_blank())
+
+print(forest_ancombc2_plot)
+save_plot(forest_ancombc2_plot, paste0("forest_ancombc2_", Sys.Date()))
+```
+
+### Abundance boxplot from Top Taxa ANCOM-BC2
+
+```{r ancombc2abundances}
+
+daa_abundance_top_taxa_ancombc <- daa_abundance %>%
+  filter(taxon %in% top_taxa_ancombc)
+
+abundances_ancombc2 <- ggplot(daa_abundance_top_taxa_ancombc,
+                           aes(x = {{ analyses.differential_abundance.abundance_group }}, y = Abundance, fill = {{ analyses.differential_abundance.abundance_group }})) +
+  geom_boxplot(alpha = 0.75, outlier.shape = NA, width = 0.6,
+               color = "grey30", linewidth = 0.4) +
+  geom_jitter(aes(color = {{ analyses.differential_abundance.abundance_group }}),
+              width = 0.15, size = 1.2, alpha = 0.7, show.legend = FALSE) +
+  stat_compare_means(
+    comparisons = list(c("INSERT VALUE", "INSERT VALUE")),
+    method      = "wilcox.test",
+    label       = "p.signif",
+    size        = 3.5
+  ) +
+  facet_wrap(~ taxon, scales = "free_y", ncol = 4) +
+  #scale_fill_manual(values  = c("No" = "steelblue", "Yes" = "firebrick")) + ### EDIT & UNCOMMENT
+  #scale_color_manual(values = c("No" = "steelblue", "Yes" = "firebrick")) + ### EDIT & UNCOMMENT
+  labs(x = NULL, y = "Relative Abundance", fill = NULL) +
+  theme_bw(base_size = 12) +
+  theme(
+    strip.background = element_rect(fill = "grey92", color = NA),
+    strip.text       = element_text(face = "italic", size = 9),
+    legend.position  = "top",
+    panel.grid.minor = element_blank()
+  )
+
+print(abundances_ancombc2)
+save_plot(abundances_ancombc2, paste0("abundances_ancombc2_", Sys.Date()))
+```
+
+{% endif %}
+
+{% if 'linda' in analyses.differential_abundance.methods %}
+
+## LinDA
+
+- **LinDA (Linear Models for Differential Abundance Analysis)**: A compositional data analysis method based on linear regression with bias correction. The analysis uses the specified experimental formula and applies the selected multiple-testing correction method. 
+
+```{r lindaanalysis}
+if (!requireNamespace("LinDA", quietly = TRUE)) {
+  stop("Install the LinDA package to run LinDA.")
+}
+
+samplinfo <- as.matrix(sample_data(physeq_filtered))
+samplinfo <- as.data.frame(samplinfo)
+otu_table <- as.data.frame(physeq_filtered@otu_table)
+#samplinfo$daa_abundance_group = factor(samplinfo$daa_abundance_group,
+#                      levels = c("INSERT VALUE",      # reference
+#                                 "INSERT VALUE",
+#                                 "INSERT VALUE",
+#                                 "INSERT VALUE"))                             
+                           
+
+
+results_linda <- LinDA::linda(
+  otu.tab = otu_table,
+  meta = samplinfo,
+  formula = daa_linda_formula,
+  type = "count",
+  p.adj.method = daa_p_adj_method
+)
+
+results_linda_output <- results_linda[["output"]][["INSERT VALUE"]]
+
+
+results_linda_output$Taxon <- rownames(results_linda_output)
+
+results_linda_output$label <- ifelse(results_linda_output$padj < 0.05 & abs(results_linda_output$log2FoldChange) > 0.5, results_linda_output$Taxon, NA)
+
+
+results_linda_output$sig <- with(results_linda_output, padj < 0.05 & abs(log2FoldChange) > 1)
+
+top_taxa_linda <- results_linda_output %>%
+  filter(sig) %>%
+  slice_max(order_by = abs(log2FoldChange), n = 12) %>%   # top 12 (ajusta)
+  pull(Taxon)                                             # vector de nombres
+
+
+```
+
+### Volcano Plot from LinDA
+
+```{r lindavolcano}
+volcano_linda <- ggplot(results_linda_output, aes(x = log2FoldChange, y = -log10(padj))) +
+  geom_point(aes(color = sig), alpha = 0.6, size = 1.8) +
+  scale_color_manual(
+    values = c("TRUE" = "firebrick", "FALSE" = "grey70"),
+    labels = c("TRUE" = "Significativo", "FALSE" = "No significativo"),
+    name = NULL
+  ) +
+  geom_hline(yintercept = -log10(daa_adjusted_p_cutoff), linetype = "dashed", color = "red") +
+  geom_vline(xintercept = c(-1, 1), linetype = "dashed", color = "grey40") +
+  geom_text_repel(
+    aes(label = label),
+    size = 3, max.overlaps = 20,
+    box.padding = 0.4, point.padding = 0.3
+  ) +
+  labs(x = expression(log[2]~"Fold Change"),
+       y = expression(-log[10]~"(pvalue)")) +
+  theme_bw()
+
+print(volcano_linda)
+save_plot(volcano_linda, paste0("volcano_linda_", Sys.Date()))
+```
+
+### Forest Plot from LinDA
+
+```{r lindaforest}
+forest_linda <- results_linda_output %>%
+  filter(sig) %>%
+  mutate(
+    ci_lo = log2FoldChange - 1.96 * lfcSE,
+    ci_hi = log2FoldChange + 1.96 * lfcSE,
+    # reordenar taxones por log2FC para que el plot quede ordenado
+    Taxon = factor(Taxon, levels = Taxon[order(log2FoldChange)])
+  )
+
+forest_linda_plot <- ggplot(forest_linda, aes(x = log2FoldChange, y = Taxon, color = log2FoldChange > 0)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbarh(aes(xmin = ci_lo, xmax = ci_hi), height = 0.2, linewidth = 0.5) +
+  geom_point(size = 2.5) +
+  scale_color_manual(values = c("TRUE" = "firebrick", "FALSE" = "steelblue"),
+                     name = NULL,
+                     labels = c("TRUE" = "Up in INSERT VALUE", "FALSE" = "Down in INSERT VALUE")) +
+  labs(x = expression(log[2]~"Fold Change (IC 95%)"),
+       y = NULL) +
+  theme_bw() +
+  theme(panel.grid.major.y = element_blank())
+
+print(forest_linda_plot)
+save_plot(forest_linda_plot, paste0("forest_linda_", Sys.Date()))
+```
+
+
+### Abundance boxplot from Top Taxa LinDA
+
+```{r lindaabundances}
+
+daa_abundance_top_taxa_linda <- daa_abundance %>%
+  filter(taxon %in% top_taxa_linda)
+
+abundances_linda <- ggplot(daa_abundance_top_taxa_linda,
+                           aes(x = {{ analyses.differential_abundance.abundance_group }}, y = Abundance, fill = {{ analyses.differential_abundance.abundance_group }})) +
+  geom_boxplot(alpha = 0.75, outlier.shape = NA, width = 0.6,
+               color = "grey30", linewidth = 0.4) +
+  geom_jitter(aes(color = {{ analyses.differential_abundance.abundance_group }}),
+              width = 0.15, size = 1.2, alpha = 0.7, show.legend = FALSE) +
+  stat_compare_means(
+    comparisons = list(c("INSERT VALUE", "INSERT VALUE")),
+    method      = "wilcox.test",
+    label       = "p.signif",
+    size        = 3.5
+  ) +
+  facet_wrap(~ taxon, scales = "free_y", ncol = 4) +
+  #scale_fill_manual(values  = c("No" = "steelblue", "Yes" = "firebrick")) + ### EDIT & UNCOMMENT
+  #scale_color_manual(values = c("No" = "steelblue", "Yes" = "firebrick")) + ### EDIT & UNCOMMENT
+  labs(x = NULL, y = "Relative Abundance", fill = NULL) +
+  theme_bw(base_size = 12) +
+  theme(
+    strip.background = element_rect(fill = "grey92", color = NA),
+    strip.text       = element_text(face = "italic", size = 9),
+    legend.position  = "top",
+    panel.grid.minor = element_blank()
+  )
+
+print(abundances_linda)
+save_plot(abundances_linda, paste0("abundances_linda_", Sys.Date()))
+```
+
+{% endif %}
+
+{% if 'ancombc2' in analyses.differential_abundance.methods and 'linda' in analyses.differential_abundance.methods %}
+
+## Intersection ANCOM-BC2 y LinDA
+
+### Summary table of shared taxa
+
+```{r daaintersection}
+daa_shared_differentials <- dplyr::inner_join(
+  results_ancombc2 %>%
+    dplyr::filter(sig) %>%
+    dplyr::select(taxon, logFC_ancombc2 = lfc_"INSERT VALUE", p_adj_ancombc2 = p_"INSERT VALUE"),
+  results_linda_output %>%
+    dplyr::filter(sig) %>%
+    dplyr::select(taxon = Taxon, logFC_linda = log2FoldChange, p_adj_linda = pvalue),
+  by = c("taxon")
+)
+
+daa_intersection_data <- daa_abundance %>%
+  dplyr::inner_join(dplyr::distinct(daa_shared_differentials, taxon), by = "taxon")
+
+daa_shared_differentials %>%
+  knitr::kable(caption = "Shared differentially abundant taxons")
+```
+
+### Abundance boxplot from shared taxa
+
+```{r daaintersection_abundances}
+plot_daa_intersection <- ggplot(
+  daa_intersection_data,
+  aes(x = {{ analyses.differential_abundance.abundance_group }}, y = Abundance, fill = {{ analyses.differential_abundance.abundance_group }})
+) +
+  geom_boxplot(alpha = 0.75, outlier.shape = NA, width = 0.6, color = "grey30", linewidth = 0.4) +
+  geom_jitter(aes(color = .data[[daa_abundance_group]]), width = 0.15, size = 1.2, alpha = 0.7, show.legend = FALSE) +
+  ggpubr::stat_compare_means(method = "kruskal.test", label = "p.signif", size = 3.5) +
+  facet_wrap(~ taxon, scales = "free_y", ncol = 4) +
+  labs(x = NULL, y = "Relative Abundance", fill = NULL, title = "Differential Taxons") +
+  theme_bw(base_size = 12) +
+  theme(legend.position = "top", panel.grid.minor = element_blank())
+
+print(plot_daa_intersection)
+save_plot(plot_daa_intersection, paste0("abundances_daa_intersection_", Sys.Date()))
+```
+
+{% endif %}
 
 {% endif %}
 

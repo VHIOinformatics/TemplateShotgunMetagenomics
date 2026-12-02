@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.html
+*.knit.md
+*_files/
+plots/
+phyloelement.rds

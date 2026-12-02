@@ -75,6 +75,19 @@ analyses:
   
   permanova: true
 
+  differential_abundance:
+    enabled: true
+    methods:
+      - ancombc2
+      - linda
+    formula: "Feature 1 + Feature 2"
+    rand_formula: ""
+    abundance_group: "Feature 1"
+    p_adj_method: "BH"
+    adjusted_p_cutoff: 0.05
+    logfc_cutoff: 1
+    prv_cut : 0.05
+
 # NORMALIZATION CONFIGURATION
 normalization:
   alpha_diversity:
