@@ -1,7 +1,28 @@
-__pycache__/
-*.pyc
-*.html
-*.knit.md
-*_files/
-plots/
-phyloelement.rds
+#Ignore everything 
+* 
+
+#Except directories, .gitignore, READMEs, scripts and sample files 
+!*/ 
+!.gitignore 
+!README* 
+  
+!*.R 
+!*.Rmd 
+!*.sh 
+!*.py 
+!*.pl 
+!*.config 
+!*.conf 
+!*.yml 
+
+!sample*csv 
+
+!check_fastq_files.txt
+!bbfastalist.csv
+
+  
+#Ignore the following directories 
+data/ 
+projectInfo/ 
+
+analysisCluster/
